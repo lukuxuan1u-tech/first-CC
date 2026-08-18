@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+  :root {
+    --bg: #fbf1e9;
+    --card: #ffffff;
+    --text: #2c1d15;
+    --muted: #a0897d;
+    --ring-track: #f3e2d8;
+    --accent: #d6412b;
+    --border: #eedcd2;
+    --shadow: 0 20px 50px -20px rgba(44, 29, 21, 0.28);
+  }
+  [data-theme="dark"] {
+    --bg: #1a1411;
+    --card: #251c17;
+    --text: #f5ece5;
+    --muted: #a0897d;
+    --ring-track: #3b2d26;
+    --border: #3b2d26;
+    --accent: #e0563b;
+    --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent),
+      var(--bg);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; }
+  .top-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    width: 40px; height: 40px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.1s ease, color 0.2s ease, background 0.2s ease;
+  }
+  .icon-btn:hover { color: var(--text); transform: translateY(-1px); }
+  .icon-btn svg { width: 20px; height: 20px; }
+
+  /* ---------- card ---------- */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    box-shadow: var(--shadow);
+    padding: 32px 28px 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+
+  .phase-label {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    transition: color 0.3s ease;
+  }
+
+  .dots { display: flex; gap: 8px; margin: 2px 0 4px; }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--ring-track);
+    transition: background 0.25s ease, transform 0.25s ease;
+  }
+  .dot.filled { background: var(--accent); transform: scale(1.15); }
+
+  /* ---------- ring ---------- */
+  .ring-wrap {
+    position: relative;
+    width: 260px; height: 260px;
+    margin: 6px 0;
+  }
+  .ring-wrap svg { width: 100%; height: 100%; display: block; }
+  .ring-bg { fill: none; stroke: var(--ring-track); stroke-width: 14; }
+  .ring-fg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 14;
+    stroke-linecap: round;
+    transition: stroke 0.3s ease, stroke-dashoffset 0.2s linear;
+  }
+  .ring-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 8px;
+  }
+  .time {
+    font-size: 58px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1px;
+    line-height: 1;
+  }
+  .task {
+    border: none; outline: none; background: transparent;
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+    width: 180px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    transition: color 0.2s ease, background 0.2s ease;
+  }
+  .task:focus { background: var(--ring-track); color: var(--text); }
+  .task::placeholder { color: var(--muted); opacity: 0.75; }
+
+  /* ---------- controls ---------- */
+  .controls { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+  .btn-primary {
+    min-width: 160px; height: 56px;
+    border: none; border-radius: 28px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 18px; font-weight: 700; letter-spacing: 1px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--accent) 65%, transparent);
+    transition: transform 0.1s ease, filter 0.2s ease, background 0.3s ease;
+  }
+  .btn-primary:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0) scale(0.98); }
+  .btn-primary svg { width: 20px; height: 20px; }
+
+  .btn-ghost {
+    width: 48px; height: 48px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: color 0.2s ease, background 0.2s ease, transform 0.1s ease;
+  }
+  .btn-ghost:hover { color: var(--text); background: var(--ring-track); }
+  .btn-ghost:active { transform: scale(0.95); }
+  .btn-ghost svg { width: 20px; height: 20px; }
+
+  .stats { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .stats strong { color: var(--accent); font-size: 15px; }
+
+  .hint { text-align: center; font-size: 12px; color: var(--muted); opacity: 0.8; }
+
+  /* ---------- settings modal ---------- */
+  .modal {
+    position: fixed; inset: 0;
+    background: rgba(15, 17, 22, 0.45);
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 10;
+  }
+  .modal.open { opacity: 1; pointer-events: auto; }
+  .modal-card {
+    background: var(--card);
+    border-radius: 22px;
+    width: 100%; max-width: 360px;
+    padding: 24px;
+    box-shadow: var(--shadow);
+    transform: translateY(8px);
+    transition: transform 0.2s ease;
+  }
+  .modal.open .modal-card { transform: translateY(0); }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .modal-head h2 { font-size: 18px; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .row:last-child { border-bottom: none; }
+  .row label { font-size: 14px; }
+  .row input[type="number"] {
+    width: 64px; padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    text-align: center;
+    outline: none;
+  }
+  .row input[type="number"]:focus { border-color: var(--accent); }
+
+  .switch { position: relative; width: 46px; height: 26px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: var(--ring-track);
+    border-radius: 13px; cursor: pointer; transition: background 0.2s ease;
+  }
+  .slider::before {
+    content: ''; position: absolute; height: 20px; width: 20px;
+    left: 3px; top: 3px; background: #fff; border-radius: 50%;
+    transition: transform 0.2s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+
+  @media (max-width: 420px) {
+    .ring-wrap { width: 220px; height: 220px; }
+    .time { font-size: 48px; }
+    .btn-primary { min-width: 140px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">🍅 番茄钟</div>
+      <div class="top-actions">
+        <button class="icon-btn" id="theme-btn" title="切换主题" aria-label="切换主题">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path id="theme-icon-sun" d="M12 3v2M12 19v2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4L7 17M17 7l1.4-1.4"/>
+            <circle id="theme-icon-moon" cx="12" cy="12" r="4"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="settings-btn" title="设置" aria-label="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="card">
+      <div class="phase-label" id="phase-label">专注</div>
+      <div class="dots" id="dots"></div>
+
+      <div class="ring-wrap">
+        <svg viewBox="0 0 260 260">
+          <circle class="ring-bg" cx="130" cy="130" r="120"></circle>
+          <circle class="ring-fg" id="ring-fg" cx="130" cy="130" r="120"
+                  transform="rotate(-90 130 130)"></circle>
+        </svg>
+        <div class="ring-center">
+          <div class="time" id="time">25:00</div>
+          <input class="task" id="task-input" placeholder="这次要做什么？" maxlength="40">
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn-primary" id="start-btn" aria-label="开始">
+          <span id="start-icon"></span>
+          <span id="start-text">开始</span>
+        </button>
+        <button class="btn-ghost" id="reset-btn" title="重置 (R)" aria-label="重置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+          </svg>
+        </button>
+        <button class="btn-ghost" id="skip-btn" title="跳过 (S)" aria-label="跳过">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="stats">今日完成 <strong id="today-count">0</strong> 个番茄</div>
+    </main>
+
+    <footer class="hint">空格 = 开始/暂停 · R = 重置 · S = 跳过</footer>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="modal" id="settings-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>设置</h2>
+        <button class="icon-btn" id="close-settings" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="row"><label for="set-work">专注时长（分钟）</label><input type="number" id="set-work" min="1" max="180"></div>
+      <div class="row"><label for="set-short">短休息（分钟）</label><input type="number" id="set-short" min="1" max="60"></div>
+      <div class="row"><label for="set-long">长休息（分钟）</label><input type="number" id="set-long" min="1" max="90"></div>
+      <div class="row"><label for="set-interval">长休息间隔（个番茄）</label><input type="number" id="set-interval" min="2" max="12"></div>
+      <div class="row"><label for="set-auto-break">自动开始休息</label><span class="switch"><input type="checkbox" id="set-auto-break"><span class="slider"></span></span></div>
+      <div class="row"><label for="set-auto-work">自动开始专注</label><span class="switch"><input type="checkbox" id="set-auto-work"><span class="slider"></span></span></div>
+      <div class="row"><label for="set-sound">提示音</label><span class="switch"><input type="checkbox" id="set-sound"><span class="slider"></span></span></div>
+      <div class="row"><label for="set-notify">浏览器通知</label><span class="switch"><input type="checkbox" id="set-notify"><span class="slider"></span></span></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================= 常量 ================= */
+  const PHASES = {
+    work:       { key: 'work',       label: '专注',   color: '#d6412b' },
+    shortBreak: { key: 'shortBreak', label: '短休息', color: '#e8915b' },
+    longBreak:  { key: 'longBreak',  label: '长休息', color: '#f0b080' },
+  };
+  const DEFAULT_SETTINGS = {
+    work: 25, shortBreak: 5, longBreak: 15, interval: 4,
+    autoStartBreak: false, autoStartWork: false,
+    sound: true, notifications: true,
+  };
+  const LS_SETTINGS = 'pomodoro-settings-v1';
+  const LS_TODAY = 'pomodoro-today-v1';
+  const LS_THEME = 'pomodoro-theme-v1';
+
+  const R = 120;
+  const CIRC = 2 * Math.PI * R;
+
+  const PLAY_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  const PAUSE_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+
+  /* ================= 存储 ================= */
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(LS_SETTINGS);
+      if (raw) return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(raw));
+    } catch (e) {}
+    return Object.assign({}, DEFAULT_SETTINGS);
+  }
+  function saveSettings() {
+    try { localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); } catch (e) {}
+  }
+  function loadToday() {
+    try {
+      const raw = localStorage.getItem(LS_TODAY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.date === todayStr()) return { date: d.date, count: d.count || 0 };
+      }
+    } catch (e) {}
+    return { date: todayStr(), count: 0 };
+  }
+  function saveToday() {
+    try { localStorage.setItem(LS_TODAY, JSON.stringify(today)); } catch (e) {}
+  }
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+
+  /* ================= 状态 ================= */
+  let settings = loadSettings();
+  let today = loadToday();
+  let state = { phase: 'work', remaining: 0, running: false, completed: 0 };
+  let endAt = 0;
+  let tickId = null;
+  let audioCtx = null;
+
+  function durationOf(phase) {
+    if (phase === 'work') return settings.work * 60;
+    if (phase === 'shortBreak') return settings.shortBreak * 60;
+    return settings.longBreak * 60;
+  }
+  state.remaining = durationOf(state.phase);
+
+  function nextPhase() {
+    if (state.phase === 'work') {
+      return (state.completed % settings.interval === 0) ? 'longBreak' : 'shortBreak';
+    }
+    return 'work';
+  }
+  function fmt(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  /* ================= DOM ================= */
+  const $ = (s) => document.querySelector(s);
+  const timeEl = $('#time');
+  const phaseLabelEl = $('#phase-label');
+  const ringFg = $('#ring-fg');
+  const dotsEl = $('#dots');
+  const todayEl = $('#today-count');
+  const taskInput = $('#task-input');
+  const startBtn = $('#start-btn');
+  const startIcon = $('#start-icon');
+  const startText = $('#start-text');
+  const resetBtn = $('#reset-btn');
+  const skipBtn = $('#skip-btn');
+  const themeBtn = $('#theme-btn');
+  const settingsBtn = $('#settings-btn');
+  const settingsModal = $('#settings-modal');
+  const closeSettings = $('#close-settings');
+
+  ringFg.style.strokeDasharray = CIRC;
+
+  /* ================= 音频 ================= */
+  function ensureAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function playChime() {
+    if (!settings.sound) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const notes = [523.25, 659.25, 783.99]; // C5 E5 G5
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t = now + i * 0.16;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.28, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.6);
+    });
+  }
+
+  /* ================= 通知 ================= */
+  function requestNotify() {
+    if (!settings.notifications) return;
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }
+  function notify() {
+    if (!settings.notifications) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const phase = PHASES[state.phase];
+    try {
+      new Notification('🍅 番茄钟', { body: `「${phase.label}」结束！` });
+    } catch (e) {}
+  }
+
+  /* ================= 计时核心 ================= */
+  function start() {
+    if (state.remaining <= 0) state.remaining = durationOf(state.phase);
+    endAt = Date.now() + state.remaining * 1000;
+    state.running = true;
+    ensureAudio();
+    requestNotify();
+    clearInterval(tickId);
+    tickId = setInterval(tick, 200);
+    render();
+  }
+  function pause() {
+    if (!state.running) return;
+    state.remaining = Math.max(0, (endAt - Date.now()) / 1000);
+    state.running = false;
+    clearInterval(tickId);
+    render();
+  }
+  function toggle() { state.running ? pause() : start(); }
+  function reset() {
+    clearInterval(tickId);
+    state.running = false;
+    state.remaining = durationOf(state.phase);
+    render();
+  }
+  function skip() {
+    clearInterval(tickId);
+    state.running = false;
+    state.phase = nextPhase();
+    state.remaining = durationOf(state.phase);
+    render();
+  }
+  function tick() {
+    const remaining = Math.max(0, (endAt - Date.now()) / 1000);
+    state.remaining = remaining;
+    if (remaining <= 0) complete();
+    else render();
+  }
+  function complete() {
+    clearInterval(tickId);
+    state.running = false;
+
+    const finished = PHASES[state.phase].label;
+    if (state.phase === 'work') {
+      state.completed++;
+      if (today.date !== todayStr()) { today.date = todayStr(); today.count = 0; }
+      today.count++;
+      saveToday();
+    }
+
+    playChime();
+    notify();
+
+    state.phase = nextPhase();
+    state.remaining = durationOf(state.phase);
+
+    const autoStart = state.phase === 'work' ? settings.autoStartWork : settings.autoStartBreak;
+    if (autoStart) start();
+    else render();
+
+    // 提示刚结束的阶段（在 title 之外的 console 可选）
+    console.log(`✅ 「${finished}」结束，进入「${PHASES[state.phase].label}」`);
+  }
+
+  /* ================= 渲染 ================= */
+  function renderDots() {
+    const n = settings.interval;
+    const filled = state.completed % n;
+    dotsEl.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i < filled ? ' filled' : '');
+      dotsEl.appendChild(d);
+    }
+  }
+  function render() {
+    const phase = PHASES[state.phase];
+    const total = durationOf(state.phase);
+    const remaining = Math.max(0, state.remaining);
+    const progress = total > 0 ? remaining / total : 0;
+
+    timeEl.textContent = fmt(remaining);
+    ringFg.style.strokeDashoffset = CIRC * (1 - progress);
+
+    phaseLabelEl.textContent = phase.label;
+    document.documentElement.style.setProperty('--accent', phase.color);
+    document.body.dataset.phase = state.phase;
+
+    startIcon.innerHTML = state.running ? PAUSE_ICON : PLAY_ICON;
+    startText.textContent = state.running ? '暂停' : '开始';
+    startBtn.setAttribute('aria-label', state.running ? '暂停' : '开始');
+
+    renderDots();
+    todayEl.textContent = today.count;
+    document.title = state.running
+      ? `${fmt(remaining)} · ${phase.label}`
+      : `番茄钟 · ${phase.label}`;
+  }
+
+  /* ================= 主题 ================= */
+  function applyTheme(theme) {
+    if (theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+  }
+  function toggleTheme() {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const next = isDark ? 'light' : 'dark';
+    applyTheme(next);
+    try { localStorage.setItem(LS_THEME, next); } catch (e) {}
+  }
+
+  /* ================= 设置弹窗 ================= */
+  const settingInputs = {
+    work: $('#set-work'),
+    shortBreak: $('#set-short'),
+    longBreak: $('#set-long'),
+    interval: $('#set-interval'),
+    autoStartBreak: $('#set-auto-break'),
+    autoStartWork: $('#set-auto-work'),
+    sound: $('#set-sound'),
+    notifications: $('#set-notify'),
+  };
+  function syncSettingsToForm() {
+    settingInputs.work.value = settings.work;
+    settingInputs.shortBreak.value = settings.shortBreak;
+    settingInputs.longBreak.value = settings.longBreak;
+    settingInputs.interval.value = settings.interval;
+    settingInputs.autoStartBreak.checked = settings.autoStartBreak;
+    settingInputs.autoStartWork.checked = settings.autoStartWork;
+    settingInputs.sound.checked = settings.sound;
+    settingInputs.notifications.checked = settings.notifications;
+  }
+  function openSettings() { syncSettingsToForm(); settingsModal.classList.add('open'); }
+  function closeSettingsModal() { settingsModal.classList.remove('open'); }
+
+  ['work', 'shortBreak', 'longBreak', 'interval'].forEach((key) => {
+    settingInputs[key].addEventListener('input', () => {
+      let v = parseInt(settingInputs[key].value, 10);
+      if (!Number.isFinite(v) || v < 1) v = 1;
+      settings[key] = v;
+      saveSettings();
+      if (!state.running) {
+        state.remaining = durationOf(state.phase);
+        render();
+      }
+    });
+  });
+  ['autoStartBreak', 'autoStartWork', 'sound', 'notifications'].forEach((key) => {
+    settingInputs[key].addEventListener('change', () => {
+      settings[key] = settingInputs[key].checked;
+      saveSettings();
+      if (key === 'notifications' && settings[key]) requestNotify();
+    });
+  });
+
+  /* ================= 事件绑定 ================= */
+  startBtn.addEventListener('click', toggle);
+  resetBtn.addEventListener('click', reset);
+  skipBtn.addEventListener('click', skip);
+  themeBtn.addEventListener('click', toggleTheme);
+  settingsBtn.addEventListener('click', openSettings);
+  closeSettings.addEventListener('click', closeSettingsModal);
+  settingsModal.addEventListener('click', (e) => {
+    if (e.target === settingsModal) closeSettingsModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    const typing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
+    if (e.key === 'Escape') { closeSettingsModal(); return; }
+    if (typing) return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.key === 'r' || e.key === 'R') reset();
+    else if (e.key === 's' || e.key === 'S') skip();
+  });
+
+  /* ================= 初始化 ================= */
+  applyTheme(tryGetTheme());
+  render();
+
+  function tryGetTheme() {
+    try { return localStorage.getItem(LS_THEME) || 'light'; } catch (e) { return 'light'; }
+  }
+})();
+</script>
+</body>
+</html>
